@@ -14,8 +14,11 @@ Salidas en resultados/clasificacion/:
                             mdo, seguridad_%
   <CORPUS>_mdo_claves.csv   mismas filas y orden: sent_id, verbo_id, objeto_id, Verbo, Objeto, origen (modelo/anotado),
                             mdo, seguridad_%, segmentada, metodo y dom_marcado del pipeline, para cruzar con el original
+  <CORPUS>_mdo_completo.xlsx  mismas filas y orden, con TODAS las columnas de la hoja «objetos» del Excel original
+                            más segmento_marcado, mdo, seguridad_%, origen_mdo, segmentada y metodo_segmentacion
   <CORPUS>_mdo_modelo.json  modelo usado, recuentos y entorno
 Uso: python scripts/07_clasificar_mdo.py --corpus preseea [--modelo <carpeta o repo HF>]   (en GPU: slurm/07_clasificar.sbatch)
+     python scripts/07_clasificar_mdo.py --corpus preseea --solo-completo   (rehace solo *_mdo_completo.xlsx, sin modelo)
 """
 import argparse
 import importlib.util
@@ -59,12 +62,35 @@ def marcar(segmento: str, verbo: str, objeto: str, pv: int | None = None, po: in
     return " ".join(p) + f" | verbo: {verbo} ; objeto: {objeto}"
 
 
+def originales(corpus: str) -> pd.DataFrame:
+    """Hoja «objetos» de los Excel del pipeline, una fila por objeto (sent_id, verbo_id, objeto_id)."""
+    return pd.concat([pd.read_excel(p, sheet_name="objetos") for p in sorted((RAW / corpus).glob("*.xlsx"))
+                      if not p.name.startswith("~$")]).drop_duplicates(subset=CLAVE)
+
+
+def completo(corpus: str) -> None:
+    """Une el resultado (claves + texto marcado) con todas las columnas originales, en el orden de la salida."""
+    nombre = corpus.upper()
+    claves = pd.read_csv(CLASIFICACION / f"{nombre}_mdo_claves.csv")
+    texto = pd.read_excel(CLASIFICACION / f"{nombre}_mdo.xlsx")["texto"]
+    res = pd.DataFrame({**{k: claves[k] for k in CLAVE}, "segmento_marcado": texto, "mdo": claves["mdo"],
+                        "seguridad_%": claves["seguridad_%"], "origen_mdo": claves["origen"],
+                        "segmentada": claves["segmentada"], "metodo_segmentacion": claves["metodo"]})
+    out = originales(corpus).merge(res, on=CLAVE, how="right", validate="one_to_one")
+    assert len(out) == len(claves) and (out[CLAVE].values == claves[CLAVE].values).all()
+    out.to_excel(CLASIFICACION / f"{nombre}_mdo_completo.xlsx", index=False)
+    print(f"-> {CLASIFICACION / f'{nombre}_mdo_completo.xlsx'} ({out.shape[0]} filas, {out.shape[1]} columnas)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", choices=["preseea", "eslora"], required=True)
     ap.add_argument("--tag", default="gemma_v3")
     ap.add_argument("--modelo", help="carpeta local o repo de Hugging Face; por defecto, el de resultados/segmentado")
+    ap.add_argument("--solo-completo", action="store_true", help="solo rehace <CORPUS>_mdo_completo.xlsx")
     args = ap.parse_args()
+    if args.solo_completo:
+        return completo(args.corpus)
     d, nombre = SEG / args.corpus, args.corpus.upper()
 
     df = pd.read_excel(d / f"completo_{args.tag}.xlsx")
@@ -112,8 +138,7 @@ def main():
     destino = CLASIFICACION / f"{nombre}_mdo.xlsx"
     df[["texto", "mdo", "seguridad_%"]].to_excel(destino, index=False)
     claves = df[CLAVE + ["Verbo", "Objeto", "origen", "mdo", "seguridad_%", "segmentada", "metodo"]]
-    orig = pd.concat([pd.read_excel(p, sheet_name="objetos") for p in sorted((RAW / args.corpus).glob("*.xlsx"))
-                      if not p.name.startswith("~$")]).drop_duplicates(subset=CLAVE)
+    orig = originales(args.corpus)
     if "dom_marcado" in orig:
         claves = claves.merge(orig[CLAVE + ["dom_marcado"]], on=CLAVE, how="left")
     claves.to_csv(CLASIFICACION / f"{nombre}_mdo_claves.csv", index=False)
@@ -131,6 +156,7 @@ def main():
         print("modelo vs dom_marcado del pipeline:")
         print(pd.crosstab(c["mdo"], c["dom_marcado"]).to_string())
     print(f"-> {destino}")
+    completo(args.corpus)
 
 
 if __name__ == "__main__":

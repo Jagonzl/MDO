@@ -18,23 +18,27 @@ Esta rama contiene cuatro pasos:
 
 | Archivo | Qué contiene |
 |---|---|
-| `resultados/clasificacion/PRESEEA_mdo.xlsx` | Clasificación MDO de los 9 266 objetos de PRESEEA |
-| `resultados/clasificacion/ESLORA_mdo.xlsx` | Clasificación MDO de los 48 422 objetos de ESLORA |
+| `resultados/clasificacion/PRESEEA_mdo_completo.xlsx` | Los 9 266 objetos de PRESEEA con **todas** las columnas del Excel original y el resultado MDO |
+| `resultados/clasificacion/ESLORA_mdo_completo.xlsx` | Lo mismo para los 48 422 objetos de ESLORA |
+| `resultados/clasificacion/PRESEEA_mdo.xlsx`, `ESLORA_mdo.xlsx` | Versión corta: solo texto, mdo y seguridad |
 | `resultados/original/resumen.md` | Tabla de resultados de los 5 modelos |
 | `resultados/representatividad.csv` | Cuántas oraciones faltan por clase de animacidad y de definitud (punto 4) |
 | `dataset/segmentacion/muestra/divididas_gemma_v3.xlsx` | Las oraciones segmentadas de la muestra, con la oración completa al lado |
 
-Los Excel de clasificación tienen tres columnas:
+Los Excel `*_mdo_completo.xlsx` tienen todas las columnas de la hoja `objetos` del Excel original (sent_id,
+texto_oracion, verbo, objeto, referente, definitud, dom_marcado…) y, al final, el resultado:
+`segmento_marcado`, `mdo`, `seguridad_%`, `origen_mdo` (modelo/anotado), `segmentada` y `metodo_segmentacion`
+(punto 2). Las columnas del resultado son:
 
-- **texto**: el trozo de oración del objeto, con el verbo entre `<< >>` y el objeto entre `[[ ]]`, seguido de
+- **segmento_marcado** (`texto` en la versión corta): el trozo de oración del objeto, con el verbo entre `<< >>` y el objeto entre `[[ ]]`, seguido de
   `| verbo: … ; objeto: …`. Ejemplo: `a mi mujer [[la]] <<conocí,>> | verbo: conocí ; objeto: la`.
 - **mdo**: `con_MDO` o `sin_MDO`.
 - **seguridad_%**: la probabilidad (0–100) que el modelo da a su respuesta. No está calibrada; sirve para revisar
   primero las más bajas. Si dice **`anotado`**, la fila ya estaba en la muestra anotada a mano: no se clasificó, y
   `mdo` es la anotación manual.
 
-Para volver a la fila del Excel original, usa `resultados/clasificacion/<CORPUS>_mdo_claves.csv`. Tiene las mismas
-filas en el mismo orden, con estas columnas:
+Los Excel cortos (`<CORPUS>_mdo.xlsx`) tienen solo `texto`, `mdo` y `seguridad_%`. `<CORPUS>_mdo_claves.csv` tiene
+sus mismas filas en el mismo orden, con estas columnas:
 
 - `sent_id`, `verbo_id`, `objeto_id`, `Verbo`, `Objeto`;
 - `origen`: `modelo` o `anotado`;
